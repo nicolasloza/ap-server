@@ -7,43 +7,146 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Operation {
-  sale
-  rent
-}
+model User {
+  id         Int       @id @default(autoincrement())
+  username   String    @db.VarChar(50)
+  password   String    @db.VarChar(255)
+  isAdmin    Boolean   @default(false) @map("is_admin")
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  Int       @map("created_by")
+  updatedAt  DateTime? @map("updated_at") @db.Timestamp(6)
+  updatedBy  Int?      @map("updated_by")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy  Int?      @map("deleted_by")
+  propertiesCreated Property[]      @relation("property_created_by")
+  propertiesUpdated Property[]      @relation("property_updated_by")
+  propertiesDeleted Property[]      @relation("property_deleted_by")
+  currenciesCreated Currency[]      @relation("currency_created_by")
+  currenciesDeleted Currency[]      @relation("currency_deleted_by")
+  neighborhoodsCreated Neighborhood[] @relation("neighborhood_created_by")
+  neighborhoodsDeleted Neighborhood[] @relation("neighborhood_deleted_by")
+  propertyImagesCreated PropertyImage[] @relation("property_image_created_by")
+  propertyImagesDeleted PropertyImage[] @relation("property_image_deleted_by")
+  typesCreated Type[] @relation("type_created_by")
+  typesDeleted Type[] @relation("type_deleted_by")
+  operationsCreated Operation[] @relation("operation_created_by")
+  operationsDeleted Operation[] @relation("operation_deleted_by")
 
-enum Currency {
-  ARS
-  USD
+  @@unique([username], map: "user_username_key")
+  @@map("user")
 }
 
 model Property {
-  id            String   @id @default(cuid())
-  operation     Operation
-  type          String
-  title         String
-  description   String   @db.Text
-  price         Decimal  @db.Decimal(14, 2)
-  currency      Currency
-  neighborhood  String
-  city          String   @default("Buenos Aires")
-  rooms         Int
-  coveredM2     Decimal  @db.Decimal(10, 2)
-  totalM2       Decimal? @db.Decimal(10, 2)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  images        PropertyImage[]
+  id             Int       @id @default(autoincrement())
+  address        String?   @db.VarChar(100)
+  description    String?   @db.VarChar(600)
+  idOperation    Int       @map("id_operation")
+  operation      Operation @relation(fields: [idOperation], references: [id])
+  idType         Int       @map("id_type")
+  type           Type      @relation(fields: [idType], references: [id])
+  priceUsd       Int       @map("price_usd")
+  priceArg       Int       @map("price_arg")
+  rooms          Int
+  idNeighborhood Int       @map("id_neighborhood")
+  neighborhood   Neighborhood @relation(fields: [idNeighborhood], references: [id])
+  coveredM2      Int       @map("covered_m2")
+  totalM2        Int       @map("total_m2")
+  isSold         Boolean   @default(false) @map("is_sold")
+  isReserved     Boolean   @default(false) @map("is_reserved")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      Int       @map("created_by")
+  createdByUser  User      @relation("property_created_by", fields: [createdBy], references: [id])
+  updatedAt      DateTime? @map("updated_at") @db.Timestamp(6)
+  updatedBy      Int?      @map("updated_by")
+  updatedByUser  User?     @relation("property_updated_by", fields: [updatedBy], references: [id])
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy      Int?      @map("deleted_by")
+  deletedByUser  User?     @relation("property_deleted_by", fields: [deletedBy], references: [id])
+  images         PropertyImage[]
 
-  @@map("properties")
+  @@map("property")
+}
+
+model Currency {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(15)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy Int       @map("created_by")
+  createdByUser User  @relation("currency_created_by", fields: [createdBy], references: [id])
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy Int?      @map("deleted_by")
+  deletedByUser User? @relation("currency_deleted_by", fields: [deletedBy], references: [id])
+
+  @@unique([name], map: "currency_name_key")
+  @@map("currency")
+}
+
+model Neighborhood {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(30)
+  commune   Int
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy Int       @map("created_by")
+  createdByUser User  @relation("neighborhood_created_by", fields: [createdBy], references: [id])
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy Int?      @map("deleted_by")
+  deletedByUser User? @relation("neighborhood_deleted_by", fields: [deletedBy], references: [id])
+  properties Property[]
+
+  @@unique([name], map: "neighborhood_name_key")
+  @@map("neighborhood")
 }
 
 model PropertyImage {
-  id         String   @id @default(cuid())
-  propertyId String
-  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  url        String
-  sortOrder  Int      @default(0)
+  id         Int       @id @default(autoincrement())
+  idProperty Int       @map("id_property")
+  property   Property  @relation(fields: [idProperty], references: [id])
+  url        String    @db.VarChar(255)
+  isMain     Boolean   @default(false) @map("is_main")
+  order      Int       @default(0) @map("order")
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  Int       @map("created_by")
+  createdByUser User   @relation("property_image_created_by", fields: [createdBy], references: [id])
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy  Int?      @map("deleted_by")
+  deletedByUser User?  @relation("property_image_deleted_by", fields: [deletedBy], references: [id])
 
-  @@index([propertyId])
-  @@map("property_images")
+  @@index([idProperty], map: "property_image_id_property_idx")
+  @@map("property_image")
+}
+
+model Type {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(15)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy Int       @map("created_by")
+  createdByUser User  @relation("type_created_by", fields: [createdBy], references: [id])
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy Int?      @map("deleted_by")
+  deletedByUser User? @relation("type_deleted_by", fields: [deletedBy], references: [id])
+  properties Property[]
+
+  @@unique([name], map: "type_name_key")
+  @@map("type")
+}
+
+model Operation {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(15)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy Int       @map("created_by")
+  createdByUser User  @relation("operation_created_by", fields: [createdBy], references: [id])
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy Int?      @map("deleted_by")
+  deletedByUser User? @relation("operation_deleted_by", fields: [deletedBy], references: [id])
+  properties Property[]
+
+  @@unique([name], map: "operation_name_key")
+  @@map("operation")
 }

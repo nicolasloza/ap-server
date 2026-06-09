@@ -13,10 +13,54 @@ const listQuery = z.object({
 });
 
 const paramsId = z.object({
-  id: z.string().min(1),
+  id: z.coerce.number().int().positive(),
 });
 
 export const propertiesRouter = Router();
+
+propertiesRouter.get("/types", async (_req, res) => {
+  const rows = await prisma.type.findMany({
+    where: {
+      active: true,
+      deletedAt: null,
+    },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+    },
+  });
+
+  return res.json({
+    data: rows.map((row) => ({
+      id: String(row.id),
+      name: row.name,
+    })),
+  });
+});
+
+propertiesRouter.get("/neighborhoods", async (_req, res) => {
+  const rows = await prisma.neighborhood.findMany({
+    where: {
+      active: true,
+      deletedAt: null,
+    },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      commune: true,
+    },
+  });
+
+  return res.json({
+    data: rows.map((row) => ({
+      id: String(row.id),
+      name: row.name,
+      commune: row.commune,
+    })),
+  });
+});
 
 propertiesRouter.get("/", async (req, res) => {
   const parsed = listQuery.safeParse(req.query);
@@ -27,17 +71,25 @@ propertiesRouter.get("/", async (req, res) => {
   const skip = (page - 1) * pageSize;
   const where: Prisma.PropertyWhereInput = {};
 
+  where.active = true;
+  where.deletedAt = null;
+
   if (operation) {
-    where.operation = operation;
+    where.operation = {
+      name: {
+        equals: operation === "sale" ? "Venta" : "Alquiler",
+        mode: "insensitive",
+      },
+    };
   }
   if (type) {
-    where.type = { equals: type, mode: "insensitive" };
+    where.type = { name: { equals: type, mode: "insensitive" } };
   }
   if (q) {
     where.OR = [
-      { title: { contains: q, mode: "insensitive" } },
-      { neighborhood: { contains: q, mode: "insensitive" } },
-      { city: { contains: q, mode: "insensitive" } },
+      { address: { contains: q, mode: "insensitive" } },
+      { neighborhood: { name: { contains: q, mode: "insensitive" } } },
+      { type: { name: { contains: q, mode: "insensitive" } } },
     ];
   }
 
@@ -47,7 +99,12 @@ propertiesRouter.get("/", async (req, res) => {
       orderBy: { createdAt: "desc" },
       skip,
       take: pageSize,
-      include: { images: { orderBy: { sortOrder: "asc" } } },
+      include: {
+        operation: true,
+        type: true,
+        neighborhood: true,
+        images: { where: { active: true, deletedAt: null }, orderBy: { order: "asc" } },
+      },
     }),
     prisma.property.count({ where }),
   ]);
@@ -68,9 +125,14 @@ propertiesRouter.get("/:id", async (req, res) => {
   }
   const p = await prisma.property.findUnique({
     where: { id: parsed.data.id },
-    include: { images: { orderBy: { sortOrder: "asc" } } },
+    include: {
+      operation: true,
+      type: true,
+      neighborhood: true,
+      images: { where: { active: true, deletedAt: null }, orderBy: { order: "asc" } },
+    },
   });
-  if (!p) {
+  if (!p || !p.active || p.deletedAt) {
     return res.status(404).json({ error: "Propiedad no encontrada" });
   }
   return res.json({ data: serializeProperty(p) });

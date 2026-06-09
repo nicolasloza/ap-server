@@ -1,0 +1,3 @@
+ALTER TABLE "property" ALTER COLUMN "address" TYPE VARCHAR(100);
+ALTER TABLE "property" ALTER COLUMN "description" TYPE VARCHAR(600);
+ALTER TABLE "neighborhood" ALTER COLUMN "name" TYPE VARCHAR(30);

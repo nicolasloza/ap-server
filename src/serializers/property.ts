@@ -1,30 +1,44 @@
-import type { Property, PropertyImage } from "@prisma/client";
+import type { Neighborhood, Operation, Property, PropertyImage, Type } from "@prisma/client";
 
-type PropertyWithImages = Property & { images: PropertyImage[] };
+type PropertyWithRelations = Property & {
+  operation: Operation;
+  type: Type;
+  neighborhood: Neighborhood;
+  images: PropertyImage[];
+};
 
-function dec(v: { toString(): string }) {
-  return v.toString();
-}
+export function serializeProperty(property: PropertyWithRelations) {
+  const currency = property.priceUsd > 0 ? "USD" : "ARS";
+  const price = property.priceUsd > 0 ? property.priceUsd : property.priceArg;
 
-export function serializeProperty(p: PropertyWithImages) {
   return {
-    id: p.id,
-    operation: p.operation,
-    type: p.type,
-    title: p.title,
-    description: p.description,
-    price: dec(p.price),
-    currency: p.currency,
-    neighborhood: p.neighborhood,
-    city: p.city,
-    rooms: p.rooms,
-    coveredM2: dec(p.coveredM2),
-    totalM2: p.totalM2 == null ? null : dec(p.totalM2),
-    createdAt: p.createdAt.toISOString(),
-    updatedAt: p.updatedAt.toISOString(),
-    images: p.images
+    id: String(property.id),
+    operation: property.operation.name.toLowerCase().startsWith("alq") ? "rent" : "sale",
+    type: property.type.name,
+    title: property.address ?? `Propiedad #${property.id}`,
+    description: property.description ?? "",
+    price: String(price),
+    currency,
+    neighborhood: property.neighborhood.name,
+    city: "CABA",
+    rooms: property.rooms,
+    coveredM2: String(property.coveredM2),
+    totalM2: String(property.totalM2),
+    createdAt: property.createdAt.toISOString(),
+    updatedAt: (property.updatedAt ?? property.createdAt).toISOString(),
+    images: property.images
+      .filter((image) => image.active && !image.deletedAt)
       .slice()
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((img) => ({ id: img.id, url: img.url, sortOrder: img.sortOrder })),
+      .sort((a, b) => a.order - b.order)
+      .map((image) => ({
+        id: String(image.id),
+        url: image.url,
+        publicId: null,
+        sortOrder: image.order,
+        width: null,
+        height: null,
+        format: null,
+        bytes: null,
+      })),
   };
 }
