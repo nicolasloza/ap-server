@@ -45,6 +45,10 @@ La API queda en `http://localhost:3000` (o el `PORT` que definas).
 | `DATABASE_URL` | Cadena `postgresql://...` de Prisma |
 | `PORT` | Puerto HTTP (default 3000) |
 | `CORS_ORIGIN` | Origen del front en dev, ej. `http://localhost:5173` (múltiples: separar por coma) |
+| `CLOUDINARY_CLOUD_NAME` | Cloud name de Cloudinary |
+| `CLOUDINARY_API_KEY` | API key de Cloudinary |
+| `CLOUDINARY_API_SECRET` | API secret de Cloudinary |
+| `CLOUDINARY_FOLDER` | Carpeta para imágenes (default `armandopepe/properties`) |
 
 ## Endpoints (fase 1)
 
@@ -53,6 +57,10 @@ La API queda en `http://localhost:3000` (o el `PORT` que definas).
 | `GET` | `/api/health` | Comprueba servicio y conexión a la base |
 | `GET` | `/api/properties` | Listado con paginación: query `page`, `pageSize` (1–50, default 12) |
 | `GET` | `/api/properties/:id` | Detalle de una propiedad |
+| `POST` | `/api/admin/uploads/property-image` | Sube una imagen JPG/PNG (máx 8MB) a Cloudinary |
+| `POST` | `/api/admin/properties` | Crea propiedad con imágenes |
+| `PUT` | `/api/admin/properties/:id` | Actualiza propiedad e imágenes |
+| `DELETE` | `/api/admin/properties/:id` | Elimina propiedad de DB (no borra Cloudinary) |
 
 ### Contrato JSON (resumen)
 

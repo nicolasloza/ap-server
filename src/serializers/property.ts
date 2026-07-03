@@ -33,7 +33,7 @@ export function serializeProperty(property: PropertyWithRelations) {
       .map((image) => ({
         id: String(image.id),
         url: image.url,
-        publicId: null,
+        publicId: image.publicId,
         sortOrder: image.order,
         width: null,
         height: null,

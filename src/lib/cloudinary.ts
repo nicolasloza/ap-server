@@ -64,3 +64,37 @@ export async function uploadImageBuffer(fileBuffer: Buffer, mimeType: string): P
     bytes: result.bytes ?? null,
   };
 }
+
+export function extractPublicId(url: string): string | null {
+  const idx = url.indexOf("/upload/");
+  if (idx === -1) {
+    return null;
+  }
+
+  let path = url.slice(idx + "/upload/".length);
+  path = path.replace(/\.[^./]+$/, "");
+
+  const segments = path
+    .split("/")
+    .filter((seg) => seg && !/^v\d+$/.test(seg) && !/,/.test(seg) && !/^[a-z]{1,3}_[a-zA-Z0-9]/.test(seg));
+
+  return segments.join("/") || null;
+}
+
+export type ImageRef = { url: string; publicId?: string | null };
+
+export async function deleteCloudinaryImages(images: ImageRef[]): Promise<void> {
+  const publicIds = images
+    .map((image) => image.publicId || (image.url.includes("cloudinary.com") ? extractPublicId(image.url) : null))
+    .filter((id): id is string => Boolean(id));
+
+  if (!publicIds.length) {
+    return;
+  }
+
+  try {
+    await cloudinary.api.delete_resources(publicIds);
+  } catch (error) {
+    console.error("Error eliminando imágenes de Cloudinary", error);
+  }
+}

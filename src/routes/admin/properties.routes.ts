@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { MAX_IMAGES_PER_PROPERTY } from "../../config/uploads.js";
 import { serializeProperty } from "../../serializers/property.js";
+import { deleteCloudinaryImages } from "../../lib/cloudinary.js";
 
 const operationSchema = z.enum(["sale", "rent"]);
 const currencySchema = z.enum(["ARS", "USD"]);
@@ -134,6 +135,7 @@ adminPropertiesRouter.post("/", async (req, res) => {
         images: {
           create: data.images.map((image) => ({
             url: image.url,
+            publicId: image.publicId,
             isMain: image.sortOrder === 0,
             order: image.sortOrder,
             active: true,
@@ -155,7 +157,7 @@ adminPropertiesRouter.post("/", async (req, res) => {
   }
 });
 
-adminPropertiesRouter.put("/:id", async (req, res) => {
+adminPropertiesRouter.put("/:id", async (req, res, next) => {
   const parsedParams = paramsIdSchema.safeParse(req.params);
   if (!parsedParams.success) {
     return res.status(400).json({ error: "ID inválido" });
@@ -166,10 +168,15 @@ adminPropertiesRouter.put("/:id", async (req, res) => {
     return res.status(400).json({ error: "Datos inválidos", details: parsedBody.error.flatten() });
   }
 
-  const existing = await prisma.property.findUnique({
-    where: { id: parsedParams.data.id },
-    select: { id: true, active: true, deletedAt: true },
-  });
+  let existing;
+  try {
+    existing = await prisma.property.findUnique({
+      where: { id: parsedParams.data.id },
+      select: { id: true, active: true, deletedAt: true },
+    });
+  } catch (error) {
+    return next(error);
+  }
   if (!existing || !existing.active || existing.deletedAt) {
     return res.status(404).json({ error: "Propiedad no encontrada" });
   }
@@ -194,6 +201,11 @@ adminPropertiesRouter.put("/:id", async (req, res) => {
     if (!Number.isFinite(coveredM2) || !Number.isFinite(totalM2)) {
       return res.status(400).json({ error: "Los m2 deben ser numéricos." });
     }
+
+    const previousImages = await prisma.propertyImage.findMany({
+      where: { idProperty: parsedParams.data.id, active: true, deletedAt: null },
+      select: { url: true, publicId: true },
+    });
 
     await prisma.propertyImage.updateMany({
       where: { idProperty: parsedParams.data.id, active: true, deletedAt: null },
@@ -222,6 +234,7 @@ adminPropertiesRouter.put("/:id", async (req, res) => {
         images: {
           create: data.images.map((image) => ({
             url: image.url,
+            publicId: image.publicId,
             isMain: image.sortOrder === 0,
             order: image.sortOrder,
             active: true,
@@ -237,38 +250,55 @@ adminPropertiesRouter.put("/:id", async (req, res) => {
       },
     });
 
+    const newUrls = new Set(data.images.map((image) => image.url));
+    const removedImages = previousImages.filter((image) => !newUrls.has(image.url));
+    deleteCloudinaryImages(removedImages).catch((error) => console.error("Error limpiando imágenes de Cloudinary", error));
+
     return res.json({ data: serializeProperty(updated) });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "No se pudo actualizar la propiedad" });
   }
 });
 
-adminPropertiesRouter.delete("/:id", async (req, res) => {
+adminPropertiesRouter.delete("/:id", async (req, res, next) => {
   const parsed = paramsIdSchema.safeParse(req.params);
   if (!parsed.success) {
     return res.status(400).json({ error: "ID inválido" });
   }
 
-  const existing = await prisma.property.findUnique({
-    where: { id: parsed.data.id },
-    select: { id: true, active: true, deletedAt: true },
-  });
-  if (!existing || !existing.active || existing.deletedAt) {
-    return res.status(404).json({ error: "Propiedad no encontrada" });
+  try {
+    const existing = await prisma.property.findUnique({
+      where: { id: parsed.data.id },
+      select: { id: true, active: true, deletedAt: true },
+    });
+    if (!existing || !existing.active || existing.deletedAt) {
+      return res.status(404).json({ error: "Propiedad no encontrada" });
+    }
+
+    const actorId = actorIdFromRequest(req);
+    const deletedAt = new Date();
+
+    const images = await prisma.propertyImage.findMany({
+      where: { idProperty: parsed.data.id, active: true, deletedAt: null },
+      select: { url: true, publicId: true },
+    });
+
+    await prisma.propertyImage.updateMany({
+      where: { idProperty: parsed.data.id, active: true, deletedAt: null },
+      data: { active: false, deletedAt, deletedBy: actorId },
+    });
+
+    await prisma.property.update({
+      where: { id: parsed.data.id },
+      data: { active: false, deletedAt, deletedBy: actorId, updatedAt: deletedAt, updatedBy: actorId },
+    });
+
+    deleteCloudinaryImages(images).catch((error) =>
+      console.error("Error limpiando imágenes de Cloudinary", error)
+    );
+
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
   }
-
-  const actorId = actorIdFromRequest(req);
-  const deletedAt = new Date();
-
-  await prisma.propertyImage.updateMany({
-    where: { idProperty: parsed.data.id, active: true, deletedAt: null },
-    data: { active: false, deletedAt, deletedBy: actorId },
-  });
-
-  await prisma.property.update({
-    where: { id: parsed.data.id },
-    data: { active: false, deletedAt, deletedBy: actorId, updatedAt: deletedAt, updatedBy: actorId },
-  });
-
-  return res.status(204).send();
 });

@@ -105,6 +105,7 @@ model PropertyImage {
   idProperty Int       @map("id_property")
   property   Property  @relation(fields: [idProperty], references: [id])
   url        String    @db.VarChar(255)
+  publicId   String?   @map("public_id") @db.VarChar(255)
   isMain     Boolean   @default(false) @map("is_main")
   order      Int       @default(0) @map("order")
   active     Boolean   @default(true)
