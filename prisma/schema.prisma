@@ -32,6 +32,8 @@ model User {
   typesDeleted Type[] @relation("type_deleted_by")
   operationsCreated Operation[] @relation("operation_created_by")
   operationsDeleted Operation[] @relation("operation_deleted_by")
+  amenitiesCreated Amenity[] @relation("amenity_created_by")
+  amenitiesDeleted Amenity[] @relation("amenity_deleted_by")
 
   @@unique([username], map: "user_username_key")
   @@map("user")
@@ -39,6 +41,7 @@ model User {
 
 model Property {
   id             Int       @id @default(autoincrement())
+  title          String    @default("") @db.VarChar(150)
   address        String?   @db.VarChar(100)
   description    String?   @db.VarChar(600)
   idOperation    Int       @map("id_operation")
@@ -48,13 +51,18 @@ model Property {
   priceUsd       Int       @map("price_usd")
   priceArg       Int       @map("price_arg")
   rooms          Int
+  bedrooms       Int       @default(0)
+  bathrooms      Int       @default(0)
   idNeighborhood Int       @map("id_neighborhood")
   neighborhood   Neighborhood @relation(fields: [idNeighborhood], references: [id])
   coveredM2      Int       @map("covered_m2")
   totalM2        Int       @map("total_m2")
   isSold         Boolean   @default(false) @map("is_sold")
   isReserved     Boolean   @default(false) @map("is_reserved")
+  isRented       Boolean   @default(false) @map("is_rented")
+  published      Boolean   @default(true)
   active         Boolean   @default(true)
+  amenities      Amenity[]
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy      Int       @map("created_by")
   createdByUser  User      @relation("property_created_by", fields: [createdBy], references: [id])
@@ -150,4 +158,20 @@ model Operation {
 
   @@unique([name], map: "operation_name_key")
   @@map("operation")
+}
+
+model Amenity {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(30)
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy Int       @map("created_by")
+  createdByUser User  @relation("amenity_created_by", fields: [createdBy], references: [id])
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy Int?      @map("deleted_by")
+  deletedByUser User? @relation("amenity_deleted_by", fields: [deletedBy], references: [id])
+  properties Property[]
+
+  @@unique([name], map: "amenity_name_key")
+  @@map("amenity")
 }

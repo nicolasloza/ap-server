@@ -14,6 +14,10 @@ const listQuery = z.object({
   q: z.string().trim().optional(),
   type: z.string().trim().optional(),
   operation: z.enum(["sale", "rent"]).optional(),
+  neighborhood: z.string().trim().optional(),
+  minRooms: z.coerce.number().int().min(1).optional(),
+  minPrice: z.coerce.number().int().min(0).optional(),
+  maxPrice: z.coerce.number().int().min(0).optional(),
 });
 
 const paramsId = z.object({
@@ -25,6 +29,31 @@ export const propertiesRouter = Router();
 propertiesRouter.get("/types", async (_req, res, next) => {
   try {
     const rows = await prisma.type.findMany({
+      where: {
+        active: true,
+        deletedAt: null,
+      },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    return res.json({
+      data: rows.map((row) => ({
+        id: String(row.id),
+        name: row.name,
+      })),
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+propertiesRouter.get("/amenities", async (_req, res, next) => {
+  try {
+    const rows = await prisma.amenity.findMany({
       where: {
         active: true,
         deletedAt: null,
@@ -80,7 +109,7 @@ propertiesRouter.get("/", async (req, res, next) => {
     if (!parsed.success) {
       return res.status(400).json({ error: "Parámetros inválidos", details: parsed.error.flatten() });
     }
-    const { page, pageSize, q, type, operation } = parsed.data;
+    const { page, pageSize, q, type, operation, neighborhood, minRooms, minPrice, maxPrice } = parsed.data;
     const skip = (page - 1) * pageSize;
     const where: Prisma.PropertyWhereInput = {};
 
@@ -97,6 +126,18 @@ propertiesRouter.get("/", async (req, res, next) => {
     }
     if (type) {
       where.type = { name: { equals: type, mode: "insensitive" } };
+    }
+    if (neighborhood) {
+      where.neighborhood = { name: { equals: neighborhood, mode: "insensitive" } };
+    }
+    if (minRooms) {
+      where.rooms = { gte: minRooms };
+    }
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.priceUsd = {
+        ...(minPrice !== undefined ? { gte: minPrice } : {}),
+        ...(maxPrice !== undefined ? { lte: maxPrice } : {}),
+      };
     }
     if (q) {
       where.OR = [
@@ -117,6 +158,7 @@ propertiesRouter.get("/", async (req, res, next) => {
           type: true,
           neighborhood: true,
           images: { where: { active: true, deletedAt: null }, orderBy: { order: "asc" } },
+          amenities: true,
         },
       }),
       prisma.property.count({ where }),
@@ -147,6 +189,7 @@ propertiesRouter.get("/:id", async (req, res, next) => {
         type: true,
         neighborhood: true,
         images: { where: { active: true, deletedAt: null }, orderBy: { order: "asc" } },
+        amenities: true,
       },
     });
     if (!p || !p.active || p.deletedAt) {
