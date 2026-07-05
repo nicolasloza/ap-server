@@ -71,12 +71,8 @@ const listQuerySchema = z.object({
 
 export const adminPropertiesRouter = Router();
 
-function actorIdFromRequest(req: { header(name: string): string | undefined }) {
-  const value = Number(req.header("x-user-id"));
-  if (!Number.isInteger(value) || value <= 0) {
-    return 1;
-  }
-  return value;
+function actorIdFromRequest(req: { user?: { sub: number } }) {
+  return req.user!.sub;
 }
 
 async function resolveOperationId(operation: "sale" | "rent") {

@@ -25,12 +25,8 @@ const idParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-function actorIdFromRequest(req: { header(name: string): string | undefined }) {
-  const value = Number(req.header("x-user-id"));
-  if (!Number.isInteger(value) || value <= 0) {
-    return 1;
-  }
-  return value;
+function actorIdFromRequest(req: { user?: { sub: number } }) {
+  return req.user!.sub;
 }
 
 function serializeUser(user: {
